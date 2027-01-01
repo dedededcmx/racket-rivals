@@ -718,4 +718,268 @@ local function buildSlider(parent, y, label, min, max, getter, setter, fmt)
 		setter(value)
 		fill.Size = UDim2.new(rel, 0, 1, 0)
 		knob.Position = UDim2.new(rel, 0, 0.5, 0)
-		valLbl.Text =
+		valLbl.Text =fmt(value)
+	end
+
+	knob.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging then return end
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch then
+			setFromX(input.Position.X)
+		end
+	end)
+
+	return holder
+end
+
+local function buildUI()
+	local ok, core = pcall(function()
+		if gethui then return gethui() end
+		return game:GetService("CoreGui")
+	end)
+	parentGui = (ok and core) or LP:WaitForChild("PlayerGui")
+
+	local gui = new("ScreenGui", {
+		Name = "JaxRacketUI",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = parentGui,
+	})
+	ui.gui = gui
+
+	-- floating toggle button ------------------------------------------------
+	local fab = new("TextButton", {
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.new(1, -66, 1, -108),
+		BackgroundColor3 = BG,
+		BorderSizePixel = 0,
+		Text = "JX",
+		TextColor3 = ACCENT,
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+		Parent = gui,
+	})
+	corner(fab, 25)
+	stroke(fab, Color3.fromRGB(45, 48, 55), 1)
+
+	-- main window -----------------------------------------------------------
+	local win = new("Frame", {
+		Size = UDim2.fromOffset(330, 500),
+		Position = UDim2.new(0.5, -165, 0.5, -250),
+		BackgroundColor3 = BG,
+		BorderSizePixel = 0,
+		Visible = false,
+		Parent = gui,
+	})
+	corner(win, 12)
+	stroke(win, Color3.fromRGB(45, 48, 55), 1)
+	ui.window = win
+
+	local header = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 42),
+		BackgroundColor3 = Color3.fromRGB(18, 20, 24),
+		BorderSizePixel = 0,
+		Parent = win,
+	})
+	corner(header, 12)
+	new("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = "JAX · RACKET RIVALS",
+		TextColor3 = TEXT,
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.new(0, 14, 0, 0),
+		Size = UDim2.new(1, -90, 1, 0),
+		Parent = header,
+	})
+	local closeBtn = new("TextButton", {
+		BackgroundTransparency = 1,
+		Text = "×",
+		TextColor3 = MUTED,
+		Font = Enum.Font.GothamBold,
+		TextSize = 20,
+		Position = UDim2.new(1, -34, 0, 0),
+		Size = UDim2.new(0, 34, 1, 0),
+		Parent = header,
+	})
+	closeBtn.MouseButton1Click:Connect(function() win.Visible = false end)
+
+	-- body
+	local body = new("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 14, 0, 52),
+		Size = UDim2.new(1, -28, 1, -100),
+		Parent = win,
+	})
+
+	local y = 0
+	local function nextY(h) local v = y; y = y + h + 6; return v end
+
+	local playRow = buildRow(body, nextY(30), "Auto Play", function() return CFG.autoPlay end, function()
+		CFG.autoPlay = not CFG.autoPlay
+	end)
+	playRow.BackgroundColor3 = Color3.fromRGB(18, 30, 40)
+
+	buildRow(body, nextY(30), "Auto Smash", function() return CFG.autoSmash end, function() CFG.autoSmash = not CFG.autoSmash end)
+	buildRow(body, nextY(30), "Auto Jump", function() return CFG.autoJump end, function() CFG.autoJump = not CFG.autoJump end)
+	buildRow(body, nextY(30), "Auto Dash", function() return CFG.autoDash end, function() CFG.autoDash = not CFG.autoDash end)
+	buildRow(body, nextY(30), "Perfect Hit", function() return CFG.perfectHit end, function()
+		CFG.perfectHit = not CFG.perfectHit
+		if CFG.perfectHit then installPerfectHit() end
+	end)
+	buildRow(body, nextY(30), "ESP", function() return CFG.esp end, function() CFG.esp = not CFG.esp end)
+	buildRow(body, nextY(30), "Humanize", function() return CFG.humanize end, function() CFG.humanize = not CFG.humanize end)
+
+	buildSlider(body, nextY(40), "Hit Range", 5, 14, function() return CFG.range end, function(v) CFG.range = v end, function(v)
+		return string.format("%.1f st", v)
+	end)
+	buildSlider(body, nextY(40), "Reaction", 0, 0.35, function() return CFG.reaction end, function(v) CFG.reaction = v end, function(v)
+		return string.format("%.0f ms", v * 1000)
+	end)
+	buildSlider(body, nextY(40), "Aim Depth", 30, 70, function() return CFG.aimDepth end, function(v) CFG.aimDepth = v end, function(v)
+		return string.format("%.0f st", v)
+	end)
+	buildSlider(body, nextY(40), "Aim Jitter", 0, 12, function() return CFG.aimJitter end, function(v) CFG.aimJitter = v end, function(v)
+		return string.format("±%.0f", v)
+	end)
+
+	-- footer status
+	local foot = new("Frame", {
+		BackgroundColor3 = Color3.fromRGB(18, 20, 24),
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 0, 1, -48),
+		Size = UDim2.new(1, 0, 0, 48),
+		Parent = win,
+	})
+	corner(foot, 12)
+
+	local status = new("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = "IDLE",
+		TextColor3 = ACCENT,
+		Font = Enum.Font.Code,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.new(0, 14, 0, 6),
+		Size = UDim2.new(1, -28, 0, 16),
+		Parent = foot,
+	})
+	local counters = new("TextLabel", {
+		BackgroundTransparency = 1,
+		Text = "swings 0 · hits 0 · ball —",
+		TextColor3 = MUTED,
+		Font = Enum.Font.Code,
+		TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.new(0, 14, 0, 24),
+		Size = UDim2.new(1, -28, 0, 16),
+		Parent = foot,
+	})
+	ui.status = status
+	ui.counters = counters
+
+	local function refreshStatus()
+		status.Text = Stats.state
+		counters.Text = string.format("swings %d · hits %d · ball %s", Stats.swings, Stats.hits, Stats.ball)
+	end
+	task.spawn(function()
+		while gui.Parent do
+			refreshStatus()
+			task.wait(0.15)
+		end
+	end)
+
+	makeDraggable(win, header)
+
+	-- fab drag vs click
+	local fabDragging, fabStart, fabStartPos, moved = false, nil, nil, false
+	fab.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			fabDragging = true
+			moved = false
+			fabStart = input.Position
+			fabStartPos = fab.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					fabDragging = false
+					if not moved then
+						win.Visible = not win.Visible
+						win.Position = UDim2.new(0.5, -165, 0.5, -250)
+					end
+				end
+			end)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not fabDragging then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseMovement
+			and input.UserInputType ~= Enum.UserInputType.Touch then return end
+		local d = input.Position - fabStart
+		if d.Magnitude > 6 then moved = true end
+		local vp = workspace.CurrentCamera.ViewportSize
+		local ax = math.clamp(fabStartPos.X.Offset + d.X, 0, vp.X - 50)
+		local ay = math.clamp(fabStartPos.Y.Offset + d.Y, 0, vp.Y - 50)
+		fab.Position = UDim2.fromOffset(ax, ay)
+	end)
+end
+
+-- ---------------------------------------------------------------------------
+-- 10 · Boot
+-- ---------------------------------------------------------------------------
+
+if getgenv().JaxRacket then
+	pcall(getgenv().JaxRacket.destroy)
+end
+
+installObserver()
+buildUI()
+installPerfectHit()
+
+RunService.Heartbeat:Connect(function(dt)
+	local ok, err = pcall(onHeartbeat, dt)
+	if not ok then
+		log("brain error: %s", tostring(err))
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(CFG.ballScan)
+		if CFG.esp then
+			pcall(updateESP, state.ball)
+		end
+	end
+end)
+
+getgenv().JaxRacket = {
+	destroy = function()
+		CFG.autoPlay = false
+		if ui.gui then pcall(function() ui.gui:Destroy() end) end
+		if espBallAdorn then pcall(function() espBallAdorn:Destroy() end) end
+		for p, h in pairs(espPlayers) do
+			if h then pcall(function() h:Destroy() end) end
+			espPlayers[p] = nil
+		end
+		getgenv().JaxRacket = nil
+		log("destroyed")
+	end,
+	config = CFG,
+	stats = Stats,
+}
+
+log("loaded — click JX, then Auto Play")
